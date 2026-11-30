@@ -1,0 +1,128 @@
+[
+  {
+    "scenario": "direct",
+    "task": "classification",
+    "rows": 700,
+    "frozen_anchor": 0.9570269874927091,
+    "naive_history": 1.0965400860587413,
+    "joint": {
+      "M": 0.9662434975004511,
+      "M+macro": 0.6775148451884848,
+      "M+scrambled": 0.9602635203994891
+    },
+    "staged": {
+      "M": 0.9680552226659772,
+      "M+macro": 0.7024182221558025,
+      "M+scrambled": 0.95980488318116
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.88,
+    "threshold_staged": 0.94,
+    "passed": true
+  },
+  {
+    "scenario": "direct",
+    "task": "regression",
+    "rows": 700,
+    "frozen_anchor": 0.8907611336708657,
+    "naive_history": 1.4847960743060136,
+    "joint": {
+      "M": 0.9004646465992421,
+      "M+macro": 0.10921239616514318,
+      "M+scrambled": 0.9021642995358645
+    },
+    "staged": {
+      "M": 0.8953172505227557,
+      "M+macro": 0.13948619318023897,
+      "M+scrambled": 0.8888175396785659
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.88,
+    "threshold_staged": 0.94,
+    "passed": true
+  },
+  {
+    "scenario": "interaction",
+    "task": "classification",
+    "rows": 700,
+    "frozen_anchor": 0.9032570297456389,
+    "naive_history": 1.0983482177420494,
+    "joint": {
+      "M": 0.9035895188713796,
+      "M+macro": 0.6827547603193612,
+      "M+scrambled": 0.9085776588069806
+    },
+    "staged": {
+      "M": 0.9125784343521001,
+      "M+macro": 0.7150031197621807,
+      "M+scrambled": 0.9092988905437926
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.91,
+    "threshold_staged": 0.96,
+    "passed": true
+  },
+  {
+    "scenario": "interaction",
+    "task": "regression",
+    "rows": 700,
+    "frozen_anchor": 0.8850788520526732,
+    "naive_history": 1.4752563073781688,
+    "joint": {
+      "M": 0.9001559264837965,
+      "M+macro": 0.10378546567468656,
+      "M+scrambled": 0.8897125566366748
+    },
+    "staged": {
+      "M": 0.9061758333845296,
+      "M+macro": 0.14324317934068712,
+      "M+scrambled": 0.9035852619606489
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.91,
+    "threshold_staged": 0.96,
+    "passed": true
+  },
+  {
+    "scenario": "weak",
+    "task": "classification",
+    "rows": 700,
+    "frozen_anchor": 0.8219181799153983,
+    "naive_history": 1.093098750074557,
+    "joint": {
+      "M": 0.825614083650519,
+      "M+macro": 0.7896933028021892,
+      "M+scrambled": 0.8306371736516108
+    },
+    "staged": {
+      "M": 0.8307068629357885,
+      "M+macro": 0.7942874776130231,
+      "M+scrambled": 0.8292034744066243
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.995,
+    "threshold_staged": 0.995,
+    "passed": true
+  },
+  {
+    "scenario": "weak",
+    "task": "regression",
+    "rows": 700,
+    "frozen_anchor": 0.17379180959855253,
+    "naive_history": 0.7434701155152021,
+    "joint": {
+      "M": 0.17459278970676045,
+      "M+macro": 0.08947202454699547,
+      "M+scrambled": 0.17625458054658016
+    },
+    "staged": {
+      "M": 0.17496811539433585,
+      "M+macro": 0.09166217292103113,
+      "M+scrambled": 0.1734130661403086
+    },
+    "zero_exact": true,
+    "threshold_joint": 0.995,
+    "threshold_staged": 0.995,
+    "passed": true
+  }
+]

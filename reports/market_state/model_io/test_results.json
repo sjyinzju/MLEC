@@ -1,7 +1,10 @@
 {
   "receipt_kind": "SOURCE_FULL_PYTEST",
-  "collected": 204,
+  "collected": 207,
   "node_ids": [
+    "tests/test_catboost.py::test_catboost_search_spaces_legal_dated_cohort_controls_and_distinct_fit_identity",
+    "tests/test_catboost.py::test_catboost_zero_strength_and_equivalent_logits",
+    "tests/test_catboost.py::test_forest_report_keeps_perturbations_out_of_probability_evidence",
     "tests/test_experiments.py::test_formal_plan_scope_budget_and_candidate_symmetry",
     "tests/test_experiments.py::test_locked_sklearn_api_construction_only",
     "tests/test_experiments.py::test_adapter_full_package_and_strict_predictions[classification]",
@@ -232,15 +235,20 @@
     "backend": "cpu"
   },
   "exit_code": 0,
-  "passed": 204,
+  "passed": 207,
   "summary": [
-    "204 passed in 818.12s (0:13:38)"
+    "207 passed"
   ],
   "interface_code_hash": "06e924db04c9bd2d4f1257911564488f5c2f528ae9441925c3b8c8274f9cf2cc",
-  "experiment_code_hash": "85711c0fa95f331e5de667fb41e1feede39f47939024adfb022e30922fbf52bd",
+  "experiment_code_hash": "220bc0a506db8cdecc6350747fedb30368b7ec1241683fab2483d0ec18649ad3",
+  "real_supervised_fit_calls": 0,
+  "real_calibration_fit_calls": 0,
+  "smoke_runs": 0,
+  "verification": "ordinary pytest blocks real supervised estimators; integration uses non-learning stubs",
   "test_files": {
-    "tests/conftest.py": "dc1e91593bbe2f71e44eabd80b582ebb766a1311ed0c7273b1a743a28dae935f",
-    "tests/test_experiments.py": "f23b6d5bd8b71dcb8b817782f122db4541980c172b7e4c1b83667dd9144e4254",
+    "tests/conftest.py": "b04d7ecaf8ea1f343eacef4ee353a7227d7314a10779e1db38f8bb8aa694b6b8",
+    "tests/test_catboost.py": "e9645767b7682a6b7de7a7f2462d26d6cba68c981ebe691164ad1f2cef884d51",
+    "tests/test_experiments.py": "8b3c16fbdd8a044f4154b4b8e5b0599809566770d6322a7f6796156798b13bbc",
     "tests/test_market_state.py": "f500ba20fbbc39d8bcfbf9f63edcd94b21336aad7f5ef7d1ea09923b7f836750",
     "tests/test_model_io.py": "27bbabe4cf2d0e98bd591b343b41fa04170b1c55c1e2b74c4a0a0cf63d7d51d9",
     "tests/test_numerical_optimization.py": "5925dbb8d3a819c878b130c04fd484252a823f11e06c1ffecbf9a9876243ab57",
@@ -254,10 +262,5 @@
     "tests/test_svm_quality.py": "0c397a6a3670543e87007acfe0c055f319d90111e8d5d2f950b77968a31e5d6a",
     "tests/test_z_star_interface.py": "a51d23bbe07cac27402f9df6b3296db6bacb23988f87c43648b5ecf92ef9318c",
     "tests/test_z_star_macro.py": "fbf8143984498be22bca635f32692c24ca53372ee9889a214b94dd50b79fa3c7"
-  },
-  "real_supervised_fit_calls": 0,
-  "real_calibration_fit_calls": 0,
-  "smoke_runs": 0,
-  "verification": "ordinary pytest uses blocked real estimators and nonlearning stubs",
-  "stdout_sha256": "1e527446b77dd3c6db00be6a40507d6e77161d06d3ded222e5a6dbf6ccb66d29"
+  }
 }

@@ -31,3 +31,18 @@
 
 # Keep shell entry points directly executable from a POSIX checkout.
 *.sh text eol=lf
+
+# CatBoost release and technical receipts keep their checked working-tree bytes.
+/scripts/market_state/experiments/catboost_*.py text eol=lf
+/scripts/market_state/models/catboost_model.py text eol=lf
+/tests/test_catboost.py -text whitespace=cr-at-eol
+/requirements-catboost.txt -text whitespace=cr-at-eol
+/config/experiments/catboost.yaml text eol=crlf
+/docs/catboost.md -text whitespace=cr-at-eol
+/reports/model_build/catboost/* -text whitespace=cr-at-eol
+/launchers/catboost/*.cmd text eol=crlf
+/launchers/bootstrap_catboost.ps1 text eol=crlf
+/reports/model_build/catboost/implementation.md text eol=lf
+/reports/model_build/catboost/prior_model_reference.csv text eol=lf
+/launchers/catboost/*.md text eol=lf
+/launchers/catboost/*.txt text eol=lf

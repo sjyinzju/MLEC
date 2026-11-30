@@ -31,7 +31,10 @@ def analysis_frames(root, stage, purpose='RESEARCH', *, artificial=False):
     manifest = read_json(root / 'manifest.json')
     if stage not in ['development', 'test']:
         raise ValueError('Unknown report stage')
-    if purpose != 'RESEARCH' and not (artificial and purpose == 'ARTIFICIAL_TEST_ONLY'):
+    from ..models.catboost_model import TECHNICAL_PURPOSE
+    catboost_acceptance = (purpose == TECHNICAL_PURPOSE and manifest['model'] == 'catboost'
+                           and manifest['suite'] == 'technical')
+    if purpose != 'RESEARCH' and not catboost_acceptance and not (artificial and purpose == 'ARTIFICIAL_TEST_ONLY'):
         raise ValueError('SMOKE_ONLY/ARTIFICIAL_TEST_ONLY are excluded from research reports')
     if manifest['purpose'] != purpose or not manifest[stage + '_complete']:
         raise RuntimeError('Incomplete or non-research stage')
@@ -176,7 +179,7 @@ def paired_differences(scores, schema, stage):
         task, mode = metadata['task'], metadata['mode']
         infos = set(frame.information_set)
         definitions = [('clock' if mode == 'fixed_clock' else 'core', 'M', 'M+Z')]
-        if metadata['family'] == 'random_forest':
+        if metadata['family'] in ('random_forest', 'catboost'):
             definitions += [('core', 'M+Z', 'M+Z_star'), ('core', 'M', 'M+Z_star')]
         if mode in ['fixed_full_params', 'retuned_groups']:
             for information in sorted(infos - {'M', 'M+Z'}):
@@ -389,6 +392,9 @@ def summarize(root, *, stage='test', artificial=False):
     elif manifest['model'] == 'random_forest' and not artificial:
         from .forest_reporting import forest_tables
         products.update(forest_tables(root, stage, assignments, scores, schema, config, increment))
+    elif manifest['model'] == 'catboost':
+        from .catboost_reporting import catboost_tables
+        products.update(catboost_tables(root, stage, assignments, scores, schema, config, increment))
     for name, table in products.items():
         write_table(tables, name, table, markdown=name in ['core_classification', 'core_regression', 'macro_increment', 'macro_groups', 'warning_value'])
     atomic_parquet(root / stage / 'losses/paired_differences.parquet', pairs)
@@ -433,7 +439,16 @@ def summarize(root, *, stage='test', artificial=False):
     if manifest['model'] == 'random_forest' and not artificial:
         from .forest_reporting import forest_report
         lines = forest_report(manifest, stage, increment, products)
+    elif manifest['model'] == 'catboost':
+        from .catboost_reporting import catboost_report
+        lines = catboost_report(manifest, stage, config, increment, products)
     report_path.write_text('\n'.join(lines), encoding='utf8')
+    missing_tables = [name for name in products if not (tables / (name + '.csv')).is_file()]
+    if missing_tables:
+        raise RuntimeError('Report tables were not generated: ' + ', '.join(missing_tables))
     atomic_json(root / stage / 'report_manifest.json', dict(stage=stage, run_id=manifest['run_id'], purpose=manifest['purpose'],
-        tables={name: len(frame) for name, frame in products.items()}, lock_hash=manifest['lock_hash']))
+        tables={name: len(frame) for name, frame in products.items()}, lock_hash=manifest['lock_hash'],
+        **(dict(metrics_sha256={p.name: file_hash(p) for p in sorted((root / stage / 'metrics').glob('*.parquet'))},
+                table_sha256={name: file_hash(tables / (name + '.csv')) for name in products})
+           if manifest['model'] == 'catboost' else {})))
     return products

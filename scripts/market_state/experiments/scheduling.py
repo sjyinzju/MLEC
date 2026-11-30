@@ -71,7 +71,9 @@ class TaskRunner:
         # Persist physical attempt state BEFORE the logical record. A crash
         # cannot let another analysis mode obtain a fresh retry budget.
         record = dict(task, **fields)
-        atomic_json(self.root / '.claims' / task['fit_id'] / 'outcome.json', record)
+        unique_search = task['identity']['family'] == 'catboost' and task['identity']['mode'] == 'search'
+        if not unique_search:
+            atomic_json(self.root / '.claims' / task['fit_id'] / 'outcome.json', record)
         return self.journal.record(task, **fields)
 
     def checkpoint(self):
@@ -206,7 +208,8 @@ def _initialize_worker(config, data_root, identity, root, worker_factory):
     _runner = TaskRunner()
     _runner.worker = True
     _runner.root, _runner.config = Path(root), config
-    _runner.executor = worker_factory(config, data_root, identity) if worker_factory else MonthlyExecutor(config, data_store(config, data_root), identity)
+    _runner.executor = worker_factory(config, data_root, identity) if worker_factory else MonthlyExecutor(
+        config, data_store(config, data_root), identity, run_root=root)
 
 
 def _worker_task(item):
@@ -241,7 +244,8 @@ class TaskScheduler:
 
     def map(self, items, *, allow_fit_failure=False):
         grouped = {}
-        weighted = 'rbf_design' in self.owner.config or self.owner.config['model'] == 'random_forest'
+        weighted = ('rbf_design' in self.owner.config
+                    or self.owner.config['model'] in ('random_forest', 'catboost'))
         for task, keep in items:
             group = grouped.setdefault(task['fit_id'], [task, False])
             group[1] = group[1] or keep

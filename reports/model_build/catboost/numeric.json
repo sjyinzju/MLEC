@@ -1,0 +1,76 @@
+{
+  "version": "1.2.8",
+  "checks": [
+    {
+      "boosting_type": "Plain",
+      "class_case": "all",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    },
+    {
+      "boosting_type": "Plain",
+      "class_case": "missing_middle_class",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    },
+    {
+      "boosting_type": "Plain",
+      "class_case": "single_observed_class",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    },
+    {
+      "boosting_type": "Ordered",
+      "class_case": "all",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    },
+    {
+      "boosting_type": "Ordered",
+      "class_case": "missing_middle_class",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    },
+    {
+      "boosting_type": "Ordered",
+      "class_case": "single_observed_class",
+      "classes": [
+        0,
+        1,
+        2
+      ],
+      "raw_native_max_abs": 1.1102230246251565e-16,
+      "inference_pool_error": 2.9716095251153263e-08
+    }
+  ],
+  "gpu": {
+    "device_count": 0,
+    "status": "UNAVAILABLE",
+    "seconds": null
+  }
+}

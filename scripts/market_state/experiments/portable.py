@@ -29,7 +29,14 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
     from ..models import require_model
     require_model(model)
     forest = model == 'random_forest'
-    if forest:
+    cat = model == 'catboost'
+    if cat:
+        from .catboost_acceptance import RECEIPT, base_config, verify_acceptance
+        from .catboost_config import configure
+        assert_interface_accepted(data_root=store.root, feature_extension='z_star')
+        architecture = read_json(RECEIPT)['architecture']
+        verify_acceptance(configure(base_config(), route='A', architecture=architecture), store)
+    elif forest:
         from .config import load_config
         from .forest_technical import verify_forest_receipt
         assert_interface_accepted(data_root=store.root, feature_extension='z_star')
@@ -43,9 +50,10 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
         raise ValueError('Package destination must be new and outside the read-only data root')
     seal = read_json(store.root / 'release/seal.json')
     with staging(destination) as temporary:
-        paths = [ROOT / 'requirements-research.txt', ROOT / 'requirements-experiments.txt', ROOT / 'pytest.ini', ROOT / 'README.md',
-            ROOT / 'AGENTS.md', ROOT / 'README_START_HERE.md', ROOT / 'START_WINDOWS.cmd',
-            ROOT / 'START_LINUX.sh']  # scripts is an existing PEP 420 namespace package
+        paths = [ROOT / 'requirements-research.txt', ROOT / 'requirements-experiments.txt', ROOT / 'requirements-catboost.txt', ROOT / 'pytest.ini', ROOT / 'README.md',
+            ROOT / 'AGENTS.md']  # scripts is an existing PEP 420 namespace package
+        if not cat:
+            paths += [ROOT / name for name in ('README_START_HERE.md', 'START_WINDOWS.cmd', 'START_LINUX.sh')]
         if model == 'elastic_net':
             paths += [ROOT / name for name in ['CHECK_WINDOWS.cmd', 'CHECK_LINUX.sh', 'TECHNICAL_WINDOWS.cmd']]
         paths += list((ROOT / 'scripts/market_state').rglob('*.py'))
@@ -67,7 +75,12 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
         if model == 'rbf_svm':
             macro_report = ROOT / 'reports/model_build/rbf_svm/macro_20261125'
             paths += [p for p in macro_report.glob('*') if p.suffix in ['.md', '.json']]
-        if forest:
+        if cat:
+            paths += [ROOT / 'docs' / name for name in ('catboost.md', 'z_star.md', 'random_forest_zstar.md')]
+            paths += [p for p in (ROOT / 'reports/model_build/catboost').iterdir()
+                      if p.is_file() and p.suffix in {'.json', '.csv', '.md'} and p.name != 'desktop_delivery.json']
+            paths += [p for p in (ROOT / 'reports/market_state/model_io/z_star').iterdir() if p.is_file()]
+        elif forest:
             paths += [ROOT / 'docs' / name for name in ['random_forest_zstar.md', 'z_star.md']]
             paths += list((ROOT / 'reports/model_build/random_forest').glob('*.json'))
             paths += list((ROOT / 'reports/model_build/random_forest').glob('*.csv'))
@@ -96,6 +109,10 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
             for name in ['README_START_HERE.md', 'START_WINDOWS.cmd', 'START_LINUX.sh',
                          'CHECK_WINDOWS.cmd', 'CHECK_LINUX.sh', 'TECHNICAL_WINDOWS.cmd']:
                 shutil.copy2(ROOT / 'launchers/random_forest' / name, temporary / name)
+        if cat:
+            for source in sorted((ROOT / 'launchers/catboost').iterdir()):
+                if source.is_file():
+                    shutil.copy2(source, temporary / source.name)
         (temporary/'pytest.ini').write_text('[pytest]\ntestpaths = portable_tests\n'
             'norecursedirs = tests results .venv-rbf-svm .venv-random-forest\n',encoding='utf8')
         (temporary/'SOURCE_TESTS_README.md').write_text('Source full pytest proof is copied unchanged from the source workspace.\n'
@@ -122,7 +139,7 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
         target = temporary / 'data/market_state/release/seal.json'
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(store.root / 'release/seal.json', target)
-        if forest:
+        if forest or cat:
             from ..z_star_release import DIRECTORY, validate_extension
             overlay = validate_extension(store.root)
             for relative, sha in overlay['source_hashes'].items():
@@ -147,7 +164,7 @@ def package(destination, store, *, model='elastic_net', wheelhouse=None):
         manifest = dict(package_version='portable-experiment-v2', model=model, data_version=seal['data_version'],
             original_seal_hash=file_hash(target), experiment_code_hash=experiment_code_hash(),
             base_commit=commit.stdout.strip() if commit.returncode == 0 else None,
-            **({'feature_extension': 'z_star', 'feature_version': overlay['feature_version']} if forest else {}),
+            **({'feature_extension': 'z_star', 'feature_version': overlay['feature_version']} if forest or cat else {}),
             source_state='content hashes are authoritative, including uncommitted implementation',
             data_root='data/market_state', raw_lake_required=False, supervised_fit_calls=0, calibration_fit_calls=0,
             wheelhouse='wheels' if wheelhouse is not None else None,

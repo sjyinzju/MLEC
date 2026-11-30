@@ -105,9 +105,9 @@ def test_formal_plan_scope_budget_and_candidate_symmetry(store):
             scope(config, store, extension)
     assert REGISTRY['random_forest']['implemented']
     require_model('random_forest')
-    assert not REGISTRY['catboost']['implemented']
-    with pytest.raises(ValueError, match='not implemented'):
-        require_model('catboost')
+    assert REGISTRY['catboost']['implemented']
+    require_model('catboost', 'cpu')
+    require_model('catboost', 'gpu')
 
 
 def test_locked_sklearn_api_construction_only(store):

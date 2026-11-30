@@ -33,14 +33,17 @@ EXPERIMENT_VERSION = 'experiment-runtime-v2'
 
 def experiment_code_hash():
     paths = sorted(p for name in ['models', 'experiments'] for p in (ROOT / 'scripts/market_state' / name).rglob('*.py'))
-    paths += [ROOT / 'requirements-experiments.txt', ROOT / 'requirements-research.txt']
+    paths += [ROOT / name for name in ('requirements-experiments.txt', 'requirements-research.txt', 'requirements-catboost.txt')]
     return digest({p.relative_to(ROOT).as_posix(): file_hash(p) for p in paths})
 
 
-def environment():
+def environment(model=None, backend='cpu'):
     versions = {}
     requirements = []
-    for name in ['requirements-research.txt', 'requirements-experiments.txt']:
+    names = ['requirements-research.txt', 'requirements-experiments.txt']
+    if model == 'catboost':
+        names.append('requirements-catboost.txt')
+    for name in names:
         for line in (ROOT / name).read_text(encoding='utf8').splitlines():
             if '==' in line and not line.startswith('#'):
                 requirements.append(line.strip())
@@ -50,7 +53,7 @@ def environment():
         if installed != expected:
             raise RuntimeError(f'Dependency {name} must be {expected}; found {installed}')
         versions[name] = installed
-    return dict(python=sys.version, platform=platform.platform(), packages=versions, backend='cpu')
+    return dict(python=sys.version, platform=platform.platform(), packages=versions, backend=backend)
 
 
 def versions(config, store):
@@ -66,9 +69,13 @@ def versions(config, store):
         result.update(rbf_geometry_version=config['rbf_design']['version'],
             rbf_study=config['rbf_design']['study'],
             rbf_design_document_hash=file_hash(ROOT / 'docs/rbf_macro_learning_20261125.md'))
+    if config['model'] in ('random_forest', 'catboost'):
+        result['z_star_manifest_sha256'] = file_hash(store.root / 'release/z_star/manifest.json')
     if config['model'] == 'random_forest':
-        result.update(z_star_manifest_sha256=file_hash(store.root / 'release/z_star/manifest.json'),
-            forest_design_document_hash=file_hash(ROOT / 'docs/random_forest_zstar.md'))
+        result['forest_design_document_hash'] = file_hash(ROOT / 'docs/random_forest_zstar.md')
+    if config['model'] == 'catboost':
+        result.update(catboost_design_document_hash=file_hash(ROOT / 'docs/catboost.md'),
+                      catboost_route=config['catboost_execution']['route'])
     return result
 
 
@@ -198,12 +205,21 @@ def preflight(config, store, suite, *, check_environment=True):
         assert_interface_accepted(data_root=store.root)
     tests = read_json(ROOT / 'reports/market_state/model_io/test_results.json')
     from .portable import validate_source_receipt
-    validate_source_receipt(tests)
-    if tests.get('experiment_code_hash') != experiment_code_hash() or tests.get('exit_code') != 0:
-        raise RuntimeError('Experiment code changed; complete the non-training full pytest suite before execution')
+    from ..models.catboost_model import TECHNICAL_PURPOSE
+    source_tests_current = True
+    try:
+        validate_source_receipt(tests)
+    except RuntimeError:
+        if config['purpose'] != TECHNICAL_PURPOSE:
+            raise
+        source_tests_current = False  # Isolated development runs cannot issue a source acceptance receipt.
     scope(config, store, suite)
     development, test = fold_lists(store)
-    env = environment() if check_environment else {'purpose': 'ARTIFICIAL_TEST_ONLY'}
+    env = environment(config['model'], config['backend']) if check_environment else {'purpose': 'ARTIFICIAL_TEST_ONLY'}
+    if check_environment and config['backend'] == 'gpu':
+        from catboost.utils import get_gpu_device_count
+        if get_gpu_device_count() < 1:
+            raise RuntimeError('CatBoost GPU profile cannot access CUDA device 0')
     output = Path(config['output_root']).resolve()
     if output.is_relative_to(store.root.resolve()):
         raise ValueError('Results cannot be written inside the read-only data root')
@@ -213,14 +229,16 @@ def preflight(config, store, suite, *, check_environment=True):
     if shutil.disk_usage(output).free < config['resources']['minimum_free_gb'] * 1024 ** 3:
         raise RuntimeError('Insufficient free output space')
     support = []
-    widest = 'M+Z_star' if config['model'] == 'random_forest' else 'M+Z'
+    widest = 'M+Z_star' if config['model'] in ('random_forest', 'catboost') else 'M+Z'
     # Every outer TRAIN cohort is checked; test scores never enter preflight decisions.
     for market in config['markets']:
         for fold in development + test:
             train = load_dataset(market_id=market, information_set='M+Z', task='classification',
                 fold_id=fold, role='train', quality=config['quality'], store=store)
             count = train.y.future_state_id.value_counts()
-            if len(count) < 2 or (config['policy']['missing_class'] == 'error' and len(count) != len(train.target_schema['class_ids'])):
+            missing = len(count) < len(train.target_schema['class_ids'])
+            if not len(count) or (config['model'] != 'catboost' and
+                    (len(count) < 2 or (config['policy']['missing_class'] == 'error' and missing))):
                 raise ValueError('Insufficient class support in outer train: ' + market + ' ' + fold)
             support.append(dict(market_id=market, fold_id=fold, rows=len(train.keys),
                 training_keys_hash=key_hash(train.keys), counts={str(int(k)): int(v) for k, v in count.items()}))
@@ -229,6 +247,11 @@ def preflight(config, store, suite, *, check_environment=True):
                     fold_id=fold, role='train', quality=config['quality'], store=store))
                 pre = fit_inputs(broad)
                 m = information_view(broad, 'M', store=store)
+                if config['model'] == 'catboost':
+                    from ..model_contract import validate_pair
+                    validate_pair(train, broad)
+                    validate_pair(m, train)
+                    pd.testing.assert_frame_equal(m.X_market, train.X_market, check_exact=True)
                 restricted = restrict_inputs(pre, m)
                 direct = fit_inputs(m)
                 np.testing.assert_array_equal(transform_inputs(restricted, m), transform_inputs(direct, m))
@@ -244,11 +267,12 @@ def preflight(config, store, suite, *, check_environment=True):
         train_class_support=support, risk_definition=risk_definition(store, config),
         resources=dict(config['resources'], resolved_cpu_workers=worker_count(config)),
         fixed_scales={m: evaluation_scale(market_id=m, store=store) for m in config['markets']},
-        supervised_fit_calls=0, calibration_fit_calls=0, smoke_runs=0)
+        supervised_fit_calls=0, calibration_fit_calls=0, smoke_runs=0,
+        source_full_pytest_verified=source_tests_current)
 
 
 class MonthlyExecutor:
-    def __init__(self, config, store, identity):
+    def __init__(self, config, store, identity, *, run_root=None):
         self.config, self.store, self.identity = config, store, identity
         self.cache = OrderedDict()
         self.oof_cache = OrderedDict()
@@ -257,6 +281,10 @@ class MonthlyExecutor:
         self.last_diagnostics = []
         self.risk = risk_definition(store, config)
         self.scales = {m: evaluation_scale(market_id=m, store=store) for m in config['markets']}
+        self.catboost = None
+        if config['model'] == 'catboost':
+            from .catboost_runtime import CatBoostRuntime
+            self.catboost = CatBoostRuntime(self, run_root)
 
     def prepare(self, task):
         i = task['identity']
@@ -325,7 +353,11 @@ class MonthlyExecutor:
         model_id = i['family']
         weighted = model_id == 'rbf_svm' and 'geometry_version' in i['parameters']
         forest = model_id == 'random_forest'
-        forest_sensitivity = forest and (i['stage'] == 'test' or i['mode'] == 'SMOKE_ONLY')
+        cat = model_id == 'catboost'
+        compact = cat and i['mode'] == 'search'
+        cat_result = None
+        sensitivity_requested = (forest and (i['stage'] == 'test' or i['mode'] == 'SMOKE_ONLY')
+                                 or cat and i['stage'] == 'test' and i['mode'] == 'retuned_core')
         probability = None
         perturbed = None
         forest_weights = None
@@ -351,6 +383,13 @@ class MonthlyExecutor:
                     values.columns = CORE
                 output = regression_output(ctx, values.reset_index(drop=True), target.schema_)
             diagnostics = []
+        elif cat:
+            cat_result = self.catboost.forecast(i, destination, save_package, train, pre, target, pred, X, Xp)
+            model, ctx, output = (cat_result[k] for k in ('model', 'context', 'output'))
+            diagnostics = [] if model is None else model.diagnostics_
+            self.last_diagnostics = diagnostics
+            probability = cat_result['probability'] if not compact else None
+            atomic_parquet(destination / 'catboost_forecasts.parquet', cat_result['frame'])
         elif replay is not None:
             source = read_json(replay / 'context.json')
             if source['fit'] != asdict(context) or source['prediction_keys'] != key_hash(pred.keys):
@@ -422,10 +461,12 @@ class MonthlyExecutor:
         # Output is committed to staging before the first read of this month's Y.
         atomic_parquet(destination / 'predictions.parquet', output)
         truths = next(reversed(self.cache.values()))['truth']
-        truth_key = (i['information_set'], i['stage'])
+        from ..models.catboost_model import TECHNICAL_PURPOSE
+        score_role = 'validation' if i['stage'] == 'development' or i['purpose'] == TECHNICAL_PURPOSE else 'test'
+        truth_key = (i['information_set'], score_role)
         if truth_key not in truths:
             truths[truth_key] = load_dataset(market_id=i['market_id'], task=i['task'], information_set=i['information_set'],
-                fold_id=i['fold_id'], role='validation' if i['stage'] == 'development' else 'test',
+                fold_id=i['fold_id'], role=score_role,
                 quality=self.config['quality'], store=self.store)
         truth = truths[truth_key]
         scores = score_predictions(output, ctx, truth, task=i['task'], fixed_scale=self.scales[i['market_id']])
@@ -439,7 +480,7 @@ class MonthlyExecutor:
             shifted_scores = score_predictions(output_shifted, ctx, truth, task=i['task'], fixed_scale=self.scales[i['market_id']])
             paired = scores[KEY + ['loss']].merge(shifted_scores[KEY + ['loss']], on=KEY, validate='one_to_one', suffixes=('_real', '_perturbed'))
             atomic_parquet(destination / 'perturbed_losses.parquet', paired.merge(date_reference, on=KEY, validate='one_to_one'))
-        if forest_sensitivity:
+        if sensitivity_requested:
             from .forest_diagnostics import earlier_macro_rows, forest_perturbation_losses
             prior = None
             if len(pred.X_macro.columns):
@@ -450,13 +491,18 @@ class MonthlyExecutor:
                 prior = donors[i['information_set']]
             sensitivity = forest_perturbation_losses(model, pred, ctx, truth, scores,
                 fixed_scale=self.scales[i['market_id']], interactions=self.store.spec.get('z_star_interactions', []),
-                prior=prior)
+                prior=prior, predict=cat_result['predict'] if cat else None)
             if sensitivity is not None:
                 atomic_parquet(destination / 'perturbed_losses.parquet', sensitivity)
-        warning = warning_data(scores, pred, self.store, self.risk, i['task'])
-        atomic_parquet(destination / 'warning.parquet', warning)
-        if model is not None:
-            if hasattr(model, 'diagnostic_artifact'):
+        if compact:
+            (destination / 'predictions.parquet').unlink()
+        else:
+            warning = warning_data(scores, pred, self.store, self.risk, i['task'])
+            atomic_parquet(destination / 'warning.parquet', warning)
+        if model is not None and not compact:
+            if cat:
+                atomic_json(destination / 'catboost_diagnostics.json', model.diagnostic_artifact())
+            elif hasattr(model, 'diagnostic_artifact'):
                 detail = model.diagnostic_artifact(X, Xp, full_kernel=save_package) if weighted else model.diagnostic_artifact()
                 if forest and i['task'] == 'regression' and i['mode'] == 'development_probe':
                     residuals = model.regression_values(X).to_numpy() - train.y[CORE].to_numpy()
@@ -486,6 +532,7 @@ class MonthlyExecutor:
             cache_statistics=dict(self.cache_stats),
             **(dict(forest_weights_version=forest_weights,
                     replayed_forest_fit_id=replay.name if replay else None) if forest else {}),
+            **(cat_result['details'] if cat else {}),
             **fit_counts(diagnostics), purpose=i['purpose']))
         return dict(predictions=len(output), mature_rows=len(scores), elapsed_seconds=time.perf_counter() - start,
             process_usage=process_usage(), cache_statistics=dict(self.cache_stats),

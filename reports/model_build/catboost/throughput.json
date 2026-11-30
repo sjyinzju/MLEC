@@ -1,0 +1,38 @@
+[
+  {
+    "workers": 1,
+    "model_threads": 1,
+    "estimators": 12,
+    "warm_wall_seconds": 12.708095999998477,
+    "cold_wall_seconds": 13.60623090000081,
+    "warm_estimators_per_second": 0.9442799298967711,
+    "cold_estimators_per_second": 0.8819488724095728,
+    "mean_single_call_seconds": 1.0583918583336829,
+    "classification_mean_seconds": 1.4148215000004711,
+    "rmse_mean_seconds": 0.7019622166668947
+  },
+  {
+    "workers": 2,
+    "model_threads": 1,
+    "estimators": 12,
+    "warm_wall_seconds": 6.442161899998609,
+    "cold_wall_seconds": 8.811203500001284,
+    "warm_estimators_per_second": 1.8627287215496076,
+    "cold_estimators_per_second": 1.36190249152664,
+    "mean_single_call_seconds": 1.0357222333338238,
+    "classification_mean_seconds": 1.3938383833331802,
+    "rmse_mean_seconds": 0.6776060833344673
+  },
+  {
+    "workers": 4,
+    "model_threads": 1,
+    "estimators": 12,
+    "warm_wall_seconds": 3.431553200000053,
+    "cold_wall_seconds": 5.739799700000731,
+    "warm_estimators_per_second": 3.496958753254886,
+    "cold_estimators_per_second": 2.0906652892431894,
+    "mean_single_call_seconds": 1.0240680666668898,
+    "classification_mean_seconds": 1.38270660000065,
+    "rmse_mean_seconds": 0.6654295333331296
+  }
+]

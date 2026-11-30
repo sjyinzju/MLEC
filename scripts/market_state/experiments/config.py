@@ -19,21 +19,29 @@ def load_config(path=CONFIG):
 
 
 def validate_config(c):
-    if c['schema_version'] != 'experiments-v1' or c['purpose'] != 'RESEARCH':
-        raise ValueError('Formal commands require a RESEARCH experiments-v1 config')
-    if c['markets'] != list(MARKETS) or c['tasks'] != ['classification', 'regression']:
+    from .catboost_config import PROBE_MARKETS, TECHNICAL_PURPOSE
+    cat = c['model'] == 'catboost'
+    technical = cat and c['purpose'] == TECHNICAL_PURPOSE
+    if c['schema_version'] != 'experiments-v1' or (c['purpose'] != 'RESEARCH' and not technical):
+        raise ValueError('Expected a registered experiments-v1 config')
+    expected_markets = [PROBE_MARKETS[0]] if technical else list(MARKETS)
+    if c['markets'] != expected_markets or c['tasks'] != ['classification', 'regression']:
         raise ValueError('Formal scope requires four markets and both primary tasks')
     s, p, r = c['search'], c['policy'], c['resources']
     weighted = c['model'] == 'rbf_svm' and 'rbf_design' in c
-    full_span = weighted or c['model'] == 'random_forest'
+    full_span = weighted or c['model'] in ('random_forest', 'catboost')
     if not full_span and (s['candidate_count'] < 32 or s['finalists'] < 4 or s['finalists'] > s['candidate_count']):
         raise ValueError('The legacy two-stage search budget may not shrink below 32/4')
     if s['development_years'] != [2020, 2021, 2022] or (not full_span and s['coarse_months'] != [1, 4, 7, 10]):
         raise ValueError('Use the fixed development schedule')
-    validate_family(c)
+    if cat:
+        from .catboost_config import validate_design
+        validate_design(c)
+    else:
+        validate_family(c)
     integer_fields = [s['candidate_count'], s['finalists'], p['convergence_retries'],
         p['iteration_multiplier'], p['task_attempts'], r['cpu_workers'], r['threads_per_task'], r['transform_cache_entries']]
-    if c['model'] != 'random_forest':
+    if c['model'] not in ('random_forest', 'catboost'):
         integer_fields.append(s['max_iter'])
         if not np.isfinite(s['tol']) or s['tol'] <= 0 or s['max_iter'] < 1:
             raise ValueError('Invalid iterative solver rules')
@@ -43,8 +51,8 @@ def validate_config(c):
         raise ValueError('Invalid convergence/retry rule')
     if r['cpu_workers'] < 0 or r['threads_per_task'] < 1 or r['transform_cache_entries'] < 1 or r['max_run_gb'] <= 0:
         raise ValueError('Use nonnegative outer workers (0=auto) and positive thread/cache limits')
-    if c['backend'] != 'cpu' or c['quality'] != 'historical_reconstructed':
-        raise ValueError('Only the registered CPU/main data-view route is implemented')
+    if (c['backend'] != 'cpu' and not cat) or c['quality'] != 'historical_reconstructed':
+        raise ValueError('Use a registered backend and main data view')
     if c['warning']['burdens'] != [.05, .1, .2, .3] or not c['warning']['calendar_gap_breaks_segment']:
         raise ValueError('Warning burden/segment rules must be fixed before testing')
     if c['statistics']['block_weeks'] != [8, 4, 12] or c['statistics']['repetitions'] < 2000:
@@ -54,7 +62,9 @@ def validate_config(c):
         'failed_candidate': 'exclude_entire_candidate_if_any_required_month_fails'}
     if any(s[k] != v for k, v in expected.items()):
         raise ValueError('Unsupported selection rule')
-    if p['single_class'] != 'error' or p['missing_class'] not in ['error', 'zero_for_absent'] or p['numerical_warning'] != 'error':
+    class_policy_ok = (p['single_class'] == p['missing_class'] == 'tiny_training_support' if cat else
+                       p['single_class'] == 'error' and p['missing_class'] in ['error', 'zero_for_absent'])
+    if not class_policy_ok or p['numerical_warning'] != 'error':
         raise ValueError('Unsupported class/numerical failure policy')
     if p['class_weight'] not in [None, 'balanced']:
         raise ValueError('Class weight must be null or balanced')
@@ -76,6 +86,8 @@ def portable_config(c):
     result = deepcopy(c)
     result.pop('data_root', None)
     result.pop('output_root', None)
+    if 'catboost_execution' in result:
+        result['catboost_execution'].pop('anchor_path', None)
     for key in ['minimum_free_gb', 'max_run_gb', 'transform_cache_entries', 'cpu_workers']:
         result['resources'].pop(key, None)  # operational limits do not alter a fit
     return result
@@ -84,12 +96,20 @@ def portable_config(c):
 def candidates(config, task, information=None):
     """Stratified log coverage includes both endpoints and every sparse ratio."""
     s = config['search']
-    parameters = [deepcopy(e['parameters']) for e in s['candidates'][task]] if 'candidates' in s else generate_parameters(config, task, information)
-    result = []
-    for p in parameters:
-        validate_parameters(config['model'], task, p)
-        result.append(dict(candidate_id=digest(p)[:16], parameters=p,
-            complexity_order=complexity(config['model'], task, p)))
+    if config['model'] == 'catboost':
+        from .catboost_config import candidate_parameters, validate_parameters as validate_catboost
+        result = []
+        for p in candidate_parameters(config, task):
+            validate_catboost(task, p)
+            result.append(dict(candidate_id=digest(p)[:16], parameters=p,
+                complexity_order=[p['depth'], p['iterations'], -p['l2_leaf_reg']]))
+    else:
+        parameters = [deepcopy(e['parameters']) for e in s['candidates'][task]] if 'candidates' in s else generate_parameters(config, task, information)
+        result = []
+        for p in parameters:
+            validate_parameters(config['model'], task, p)
+            result.append(dict(candidate_id=digest(p)[:16], parameters=p,
+                complexity_order=complexity(config['model'], task, p)))
     budget = s['candidate_count']
     if 'rbf_design' in config and information not in [None, 'M', 'M+Z']:
         budget = config['rbf_design']['group_candidate_count']
@@ -105,6 +125,13 @@ def seeds(config, task):
 
 
 def scope(config, store, suite):
+    if config['model'] == 'catboost':
+        from .catboost_config import INFORMATION, TECHNICAL_PURPOSE
+        expected = 'technical' if config['purpose'] == TECHNICAL_PURPOSE else 'full'
+        if suite != expected or not set(INFORMATION).issubset(store.spec['sets']):
+            raise ValueError('CatBoost requires its registered suite and accepted Z* overlay')
+        modes = ('retuned_core', 'fixed_m_params') if config['catboost_execution']['route'] == 'A' else ('retuned_core',)
+        return [(mode, info) for mode in modes for info in INFORMATION]
     if suite not in ['core', 'full']:
         extension = config['extensions'].get(suite)
         if extension:
@@ -127,7 +154,7 @@ def scope(config, store, suite):
 
 
 def search_information(config, store, suite):
-    if config['model'] == 'random_forest':
+    if config['model'] in ('random_forest', 'catboost'):
         return list(RF_INFORMATION)
     return list(store.spec['sets']) if 'rbf_design' in config and suite == 'full' else ['M', 'M+Z']
 

@@ -23,6 +23,11 @@ def prohibit_real_supervised_fit(monkeypatch):
                       RandomForestClassifier, RandomForestRegressor]:
         for name in ['fit', 'partial_fit']:
             if hasattr(estimator, name):monkeypatch.setattr(estimator,name,forbidden)
+    from importlib.util import find_spec
+    if find_spec('catboost') is not None:
+        from catboost import CatBoost, CatBoostClassifier, CatBoostRegressor
+        for estimator in (CatBoost, CatBoostClassifier, CatBoostRegressor):
+            monkeypatch.setattr(estimator, 'fit', forbidden)
     monkeypatch.setattr(TimeSigmoid, 'optimize', forbidden)
     monkeypatch.setattr(TimeSigmoid, 'polish', forbidden)
     monkeypatch.setattr(TimeShrinkage, 'fit', forbidden)

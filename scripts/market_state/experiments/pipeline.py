@@ -26,7 +26,10 @@ class Pipeline(TaskRunner):
         self.config, self.store, self.suite, self.resume = config, store, suite, resume
         self.weighted = 'rbf_design' in config
         self.forest = config['model'] == 'random_forest'
-        self.full_span = self.weighted or self.forest
+        self.multiseed = self.forest or config['model'] == 'catboost'
+        self.full_span = self.weighted or self.multiseed
+        from ..models.catboost_model import TECHNICAL_PURPOSE
+        self.catboost_technical = config['model'] == 'catboost' and config['purpose'] == TECHNICAL_PURPOSE
         self.artificial = artificial
         if artificial:
             if executor is None or config['purpose'] != 'ARTIFICIAL_TEST_ONLY' or not Path(config['output_root']).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()):
@@ -40,7 +43,11 @@ class Pipeline(TaskRunner):
         if not re.fullmatch('[A-Za-z0-9_-]{1,80}', self.run_id):
             raise ValueError('Unsafe run ID')
         self.root = native_path(Path(config['output_root']).resolve() / config['model'] / self.run_id)
-        self.development, self.test = schedule if schedule is not None else fold_lists(store)
+        if self.catboost_technical:
+            from .catboost_config import TECHNICAL_FOLDS
+            self.development, self.test = TECHNICAL_FOLDS
+        else:
+            self.development, self.test = schedule if schedule is not None else fold_lists(store)
         self.comparisons = scope(config, store, suite)
         self._executor, self._preflight = executor, preflight_function
         self.worker_factory = worker_factory
@@ -81,7 +88,7 @@ class Pipeline(TaskRunner):
             atomic_json(self.root / 'config.resolved.yaml', self.config)
             atomic_json(self.root / 'environment.json', accepted['environment'])
             atomic_json(self.root / 'preflight.json', accepted)
-        self.executor = self._executor or MonthlyExecutor(self.config, self.store, self.identity)
+        self.executor = self._executor or MonthlyExecutor(self.config, self.store, self.identity, run_root=self.root)
         self.scheduler = TaskScheduler(self, worker_factory=self.worker_factory)
         atomic_json(self.root / 'logs/launches' / (str(time.time_ns()) + '.json'),
             dict(run_id=self.run_id, versions=self.identity, resume=self.resume,
@@ -192,8 +199,8 @@ class Pipeline(TaskRunner):
         return self.rank(combined, task)[0]
 
     def search_group(self, market, target, information):
-        if self.forest:
-            return self.forest_search_group(market, target, information)
+        if self.multiseed:
+            return self.multiseed_search_group(market, target, information)
         coarse = [f for f in self.development if int(f[-2:]) in self.config['search']['coarse_months']]
         all_candidates = candidates(self.config, target, information)
         def run_many(values, months):
@@ -228,8 +235,12 @@ class Pipeline(TaskRunner):
             selection_metric='log_loss' if target == 'classification' else 'fixed_initial_five_dimension_squared',
             aggregation='actual_scoring_weeks', seed=self.config['search']['screening_seed'])
 
-    def forest_search_group(self, market, target, information, *, verify=False):
+    @staticmethod
+    def combine_seeds(candidate, seed_scores, task, seed_ids):
         from .forest_selection import summarize_seeds
+        return summarize_seeds(candidate, seed_scores, task, seed_ids)
+
+    def multiseed_search_group(self, market, target, information, *, verify=False):
         search = self.config['search']
         screening_seed = search['screening_seed']
         design = candidates(self.config, target, information)
@@ -237,7 +248,7 @@ class Pipeline(TaskRunner):
         def run_many(layouts, seed_ids):
             items = [(self.task(stage='development', mode='search', market=market, task=target,
                                 information=information, fold=fold, parameters=c['parameters'], seed=seed),
-                      fold == self.development[-1])
+                      self.forest and fold == self.development[-1])
                      for fold in self.development for c in layouts for seed in seed_ids]
             if verify:
                 records = []
@@ -257,7 +268,7 @@ class Pipeline(TaskRunner):
                                          for s in seed_ids] for c in layouts}
 
         initial = run_many(design, [screening_seed])
-        scores = [summarize_seeds(c, initial[c['candidate_id']], target, [screening_seed]) for c in design]
+        scores = [self.combine_seeds(c, initial[c['candidate_id']], target, [screening_seed]) for c in design]
         ranked = self.rank(scores, target)
         if len(ranked) < search['finalists']:
             raise RuntimeError('Too few complete forest candidates: ' + group_id(market, target, information))
@@ -267,7 +278,7 @@ class Pipeline(TaskRunner):
         finalists = [layouts[row['candidate_id']] for row in ranked[:search['finalists']]]
         extra_seeds = [seed for seed in seeds(self.config, target) if seed != screening_seed]
         extra = run_many(finalists, extra_seeds) if extra_seeds else {c['candidate_id']: [] for c in finalists}
-        review = [summarize_seeds(c, initial[c['candidate_id']] + extra[c['candidate_id']], target,
+        review = [self.combine_seeds(c, initial[c['candidate_id']] + extra[c['candidate_id']], target,
                                   [screening_seed, *extra_seeds]) for c in finalists]
         complete = self.rank(review, target)
         if not complete:
@@ -289,6 +300,8 @@ class Pipeline(TaskRunner):
                         source_selection = selection[group_id(market, target, source)]
                         winner = source_selection['positive_weight_winner' if self.weighted and not own else 'winner']
                         parameters = winner['parameters']
+                        if self.config['model'] == 'catboost':
+                            parameters = dict(parameters, selected=True)
                         if mode == 'fixed_clock':
                             parameters = dict(parameters, representation='clock')
                         for seed in seeds(self.config, target):
@@ -306,8 +319,9 @@ class Pipeline(TaskRunner):
         assignments = []
         last = self.development[-1] if stage == 'development' else self.test[-1]
         tasks = self.selected_tasks(selection, stage)
-        items = [(task, task['identity']['fold_id'] == last or
-            (stage == 'test' and task['identity']['mode'] == 'retuned_core')) for task in tasks]
+        packages = {task['fit_id'] for task in tasks if task['identity']['fold_id'] == last or
+                    (stage == 'test' and task['identity']['mode'] == 'retuned_core')}
+        items = [(task, task['fit_id'] in packages) for task in tasks]
         for task, record in zip(tasks, self.scheduler.map(items)):
             self.checked_scores(record)
             assignments.append(dict(task_id=task['task_id'], fit_id=task['fit_id'], artifact=record['artifact'], identity=task['identity']))
@@ -355,10 +369,10 @@ class Pipeline(TaskRunner):
             raise RuntimeError('Incomplete development selection groups')
         for group, evidence in selection.items():
             task = evidence['task']
-            if self.forest:
+            if self.multiseed:
                 market, target, information = group.split('|')
-                if evidence != self.forest_search_group(market, target, information, verify=True):
-                    raise RuntimeError('Forest multi-seed selection evidence changed')
+                if evidence != self.multiseed_search_group(market, target, information, verify=True):
+                    raise RuntimeError('Multi-seed selection evidence changed')
                 continue
             generated = {c['candidate_id']: (c['parameters'], c['complexity_order'])
                 for c in candidates(self.config, task, evidence['information_set'])}
@@ -413,7 +427,7 @@ class Pipeline(TaskRunner):
             ranked = self.rank(evidence['full_review'], task)
             if not ranked or evidence['winner'] != ranked[0]:
                 raise RuntimeError('Winner differs from full-review selection')
-        if self.forest:
+        if self.multiseed:
             for market in self.config['markets']:
                 for task in self.config['tasks']:
                     groups = [selection[group_id(market, task, info)] for info in search_information(self.config, self.store, self.suite)]
@@ -498,10 +512,14 @@ class Pipeline(TaskRunner):
         if not execute:
             raise ValueError('Explicit --execute is required before fitting')
         self.verify_lock(lock_path)
+        self.prepare_test()
         selection = read_json(self.root / 'development/selection/search.json')
         self.update_state(state='TEST_RUNNING')
         self.run_selected(selection, 'test')
         self.update_state(test_complete=True, state='TEST_COMPLETE')
+
+    def prepare_test(self):
+        """Hook for model assets that may be built only after the development lock."""
 
     def run(self, *, execute=False):
         if not execute:

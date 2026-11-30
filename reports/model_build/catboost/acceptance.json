@@ -1,0 +1,87 @@
+{
+  "status": "ACCEPTED",
+  "purpose": "CATBOOST_TECHNICAL_ONLY",
+  "formal_backend": "cpu",
+  "environment": {
+    "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "packages": {
+      "numpy": "2.4.4",
+      "pandas": "3.0.2",
+      "pyarrow": "23.0.1",
+      "scikit-learn": "1.8.0",
+      "joblib": "1.5.3",
+      "requests": "2.32.5",
+      "beautifulsoup4": "4.14.3",
+      "lxml": "6.0.2",
+      "openpyxl": "3.1.5",
+      "xlrd": "2.0.2",
+      "olefile": "0.47",
+      "tabulate": "0.9.0",
+      "pytest": "9.0.3",
+      "duckdb": "1.5.5",
+      "matplotlib": "3.10.8",
+      "scipy": "1.17.1",
+      "threadpoolctl": "3.6.0",
+      "catboost": "1.2.8",
+      "graphviz": "0.21",
+      "plotly": "6.3.1",
+      "narwhals": "2.8.0",
+      "six": "1.17.0"
+    },
+    "backend": "cpu"
+  },
+  "versions": {
+    "runtime_version": "experiment-runtime-v2",
+    "contract_version": "model-io-v1",
+    "data_version": "5d57508f09249cf50b1a2e52",
+    "feature_version": "781685e59a0cfcdb5bb3",
+    "target_version": "f49e499c375fa557fcb0",
+    "dictionary_version": "76bf6837dc5e32262c99",
+    "original_seal_hash": "728d7adb6305f4951281c800c16508aa3fa1565e52dfbfd7e96f655100acce8f",
+    "interface_code_hash": "06e924db04c9bd2d4f1257911564488f5c2f528ae9441925c3b8c8274f9cf2cc",
+    "experiment_code_hash": "220bc0a506db8cdecc6350747fedb30368b7ec1241683fab2483d0ec18649ad3",
+    "protocol_hash": "a7d5fb1771ac0724bce7183c5ec447f41d6c9763c26b784336eda64e6d3da9d7",
+    "experiment_plan_hash": "e26b6c73b5002537aba279f149db99df63a8e4cbee85a967bddc9495a97ca47a",
+    "z_star_manifest_sha256": "8101608577f7a14274ab31d96e895bad25136a905eafd6fe31ff10d81e83f95b",
+    "catboost_design_document_hash": "0aa0004d994e9371604f84190e511131cfb1595acd92345fa80818db6064337a"
+  },
+  "architecture": "independent",
+  "architecture_five_dimension_means": {
+    "multi": 0.6889189274502034,
+    "independent": 0.6677742647825382
+  },
+  "base_config_sha256": "ad85476ad1d26ed3c1d64129601c08f06484c32844b3c90eb7b750df94c0156b",
+  "formal_c_fits": 0,
+  "evidence_files": {
+    "architecture_comparison.csv": "91896fe81537fbcb09f8310025257ee4eeab15e69cdee99733f395c43d961f1b",
+    "real_regression.csv": "6ccfdd17f22e2587fdff490f8d1dc961c5065cf46001a8c7bb19de3135c11528",
+    "real_classifier.csv": "5ba1f46ec5417658f52f87f721721909811124ecf883edecfe8dbe2ca7bdb013",
+    "numeric.json": "75016bfe0ccf72b951d3ee2ccc49bb0645e9df159b2e3b130717db8ffc923b86",
+    "known_signal.json": "2dfea398f5b11f9f221b1728b7b68de37ed26f3ea87be0781dd42b27262f8eae",
+    "throughput.json": "9f6650d050e79757049d9991c60aba1f377219d14af6e0baf441342f2c242332",
+    "bounded_runs.json": "58de4265b3b1aa427fe443a07519f9bd582051d551fc3ba1d3e7e479e9dd80fc"
+  },
+  "bounded_routes": {
+    "A": {
+      "run_id": "8ad64c330dbb77253bb79ab7",
+      "export": {
+        "bytes": 1575654,
+        "sha256": "099b30cce515df9811800880d230ed82600f2ca3b02f49a9cfb184017ad9ead8",
+        "checked_members": 84,
+        "purpose": "CATBOOST_TECHNICAL_ONLY",
+        "route": "A"
+      }
+    },
+    "B": {
+      "run_id": "064a43ee349c365d0ee3e8dd",
+      "export": {
+        "bytes": 1598248,
+        "sha256": "a97d419a4be6c2185166bc4468f40ad3d6c9923b147e6d98b2416e97b0b12093",
+        "checked_members": 106,
+        "purpose": "CATBOOST_TECHNICAL_ONLY",
+        "route": "B"
+      }
+    }
+  }
+}

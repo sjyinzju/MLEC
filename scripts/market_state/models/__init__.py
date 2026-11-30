@@ -9,8 +9,9 @@ REGISTRY = {
                 'deterministic_classification': True, 'deterministic_regression': True},
     'random_forest': {'family': 'Random Forest', 'implemented': True, 'backends': ['cpu'],
                      'regression': 'native', 'calibration': 'native', 'adapter': 'random_forest.RandomForestAdapter'},
-    'catboost': {'family': 'CatBoost', 'implemented': False, 'backends': ['cpu', 'gpu'],
-                 'regression': 'native', 'calibration': 'native'},
+    'catboost': {'family': 'CatBoost', 'implemented': True, 'backends': ['cpu', 'gpu'],
+                 'adapter': 'catboost_model.CatBoostAdapter', 'regression': 'native_or_per_target',
+                 'calibration': 'development_selected_native_or_stabilized'},
 }
 
 
@@ -18,7 +19,7 @@ def capabilities(model, task):
     record = REGISTRY[model]
     return ModelCapabilities(record['family'], task,
         record['regression'] if task == 'regression' else 'not_applicable',
-        missing_class_policy='explicit_error_or_zero_for_absent',
+        missing_class_policy='tiny_training_support' if model == 'catboost' else 'explicit_error_or_zero_for_absent',
         probability_calibration=record['calibration'])
 
 

@@ -16,7 +16,7 @@ def baseline_intervals(scores, config, stage):
         truth = ['future_state_id'] if task == 'classification' else CORE
         checked = KEY + ['fold_id', 'fit_cutoff', 'quality'] + IDENTITY + truth
         baselines = part[part['mode'].eq('baseline')]
-        models = part[part.family.eq('random_forest')]
+        models = part[part.family.eq(config['model'])]
         for (mode, info), subset in models.groupby(['mode', 'information_set']):
             for family, baseline in baselines.groupby('family'):
                 left = baseline.sort_values(KEY).reset_index(drop=True)
@@ -115,13 +115,13 @@ def forest_tables(root, stage, assignments, scores, schema, config, increment):
         path = directory / 'perturbed_losses.parquet'
         if path.is_file():
             frame = pd.read_parquet(path)
-            probability_rows.append(frame.assign(**meta))
             for name, value in meta.items():
                 frame[name] = value
             perturbation.append(frame)
         path = directory / 'probability_evidence.parquet'
         if path.is_file():
             frame = pd.read_parquet(path)
+            probability_rows.append(frame.assign(**meta))
             for cls in schema['class_ids']:
                 p = frame['predicted_state_prob_' + str(cls)]
                 probabilities.append(dict(meta, class_id=cls, predicted_rows=len(p), unique_probabilities=p.nunique(),
@@ -145,16 +145,7 @@ def forest_tables(root, stage, assignments, scores, schema, config, increment):
         tables['forest_probability_quality'] = pd.DataFrame(overall)
         tables['forest_probability_by_class'] = pd.DataFrame(by_class)
     if perturbation:
-        shifts = pd.concat(perturbation, ignore_index=True)
-        group = ['market_id', 'task', 'information_set', 'mode', 'group', 'perturbation']
-        metrics = [name.removesuffix('_real') for name in shifts if name.endswith('_real')]
-        changes = shifts[group + ['asof_date']].copy()
-        for metric in metrics:
-            changes[metric] = shifts[metric + '_perturbed'] - shifts[metric + '_real']
-        changes = changes.melt(id_vars=group + ['asof_date'], var_name='metric', value_name='loss_increase').dropna()
-        group += ['metric']
-        dated = changes.groupby(group + ['asof_date'], as_index=False).loss_increase.mean()
-        tables['forest_group_perturbation'] = dated.groupby(group, as_index=False).loss_increase.agg(['mean', 'size']).reset_index(drop=True)
+        tables['forest_group_perturbation'] = group_perturbation_table(perturbation)
     evidence_dir = ROOT / 'reports/model_build/random_forest/final_optimization'
     for file in ['regression_development.csv', 'residual_confirmation.csv', 'class_weight_comparison.csv']:
         if (evidence_dir / file).is_file():
@@ -172,6 +163,19 @@ def forest_tables(root, stage, assignments, scores, schema, config, increment):
         combined['forest_minus_prior_gain'] = combined['mean'] - combined.prior_gain
         tables['forest_cross_model_reference'] = combined
     return tables
+
+
+def group_perturbation_table(frames):
+    shifts = pd.concat(frames, ignore_index=True)
+    group = ['market_id', 'task', 'information_set', 'mode', 'group', 'perturbation']
+    metrics = [name.removesuffix('_real') for name in shifts if name.endswith('_real')]
+    changes = shifts[group + ['asof_date']].copy()
+    for metric in metrics:
+        changes[metric] = shifts[metric + '_perturbed'] - shifts[metric + '_real']
+    changes = changes.melt(id_vars=group + ['asof_date'], var_name='metric', value_name='loss_increase').dropna()
+    group += ['metric']
+    dated = changes.groupby(group + ['asof_date'], as_index=False).loss_increase.mean()
+    return dated.groupby(group, as_index=False).loss_increase.agg(['mean', 'size']).reset_index(drop=True)
 
 
 def forest_report(manifest, stage, increment, tables):

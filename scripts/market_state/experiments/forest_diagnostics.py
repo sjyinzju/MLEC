@@ -32,7 +32,7 @@ def earlier_macro_rows(prediction, store, task):
     return shifted
 
 
-def forest_perturbation_losses(model, prediction, context, truth, scores, *, fixed_scale, interactions, prior=None):
+def forest_perturbation_losses(model, prediction, context, truth, scores, *, fixed_scale, interactions, prior=None, predict=None):
     """Compare calendar-month rotation and a past quarter's weekly macro vector."""
     if not len(prediction.X_macro.columns):
         return None
@@ -46,11 +46,12 @@ def forest_perturbation_losses(model, prediction, context, truth, scores, *, fix
         variants.append(('lag_13_weeks', prior))
     if not variants:
         return None
-    return pd.concat([_perturbation(model, prediction, context, truth, scores, fixed_scale, interactions, variant, donors)
+    return pd.concat([_perturbation(model, prediction, context, truth, scores, fixed_scale, interactions, variant, donors,
+                                    predict or model.predict)
                       for variant, donors in variants], ignore_index=True)
 
 
-def _perturbation(model, prediction, context, truth, scores, fixed_scale, interactions, variant, donors):
+def _perturbation(model, prediction, context, truth, scores, fixed_scale, interactions, variant, donors, predict):
     source = prediction.keys.loc[donors.index].assign(source_asof_date=donors.source_asof_date)
     lineage = model.macro_lineage
     groups = sorted({lineage[c] for c in prediction.X_macro if c in lineage})
@@ -74,8 +75,9 @@ def _perturbation(model, prediction, context, truth, scores, fixed_scale, intera
         if cross is not None:
             replace_fields['X_interactions'] = cross
         shifted = replace(prediction, **replace_fields)
-        xp = transform_inputs(model.preprocessor, shifted)
-        alternative = score_predictions(model.predict(xp, context), context, truth, task=model.task, fixed_scale=fixed_scale)
+        preprocessor = getattr(model, 'estimator_preprocessor', model.preprocessor)
+        xp = transform_inputs(preprocessor, shifted)
+        alternative = score_predictions(predict(xp, context), context, truth, task=model.task, fixed_scale=fixed_scale)
         metrics = (['loss', 'brier'] if model.task == 'classification' else
             ['loss'] + ['squared_' + name for name in DIMENSIONS] + ['absolute_error_' + target for target in CORE])
         paired = scores[KEY + metrics].merge(alternative[KEY + metrics], on=KEY, validate='one_to_one',
