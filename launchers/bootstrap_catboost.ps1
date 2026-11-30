@@ -34,7 +34,15 @@ try {
     $taskCheckDeps = "from scripts.market_state.experiments.runtime import environment; environment('catboost')"
     $taskLock = 'requirements-python311-lock.txt'
     if (-not (Test-Path -LiteralPath $taskLock)) { $taskLock = 'launchers/catboost/requirements-python311-lock.txt' }
-    & $Python -c $taskCheckDeps *> $null
+    $taskProbe = @'
+import sys
+try:
+    from scripts.market_state.experiments.runtime import environment
+    environment('catboost')
+except Exception:
+    sys.exit(1)
+'@
+    & $Python -c $taskProbe
     if ($LASTEXITCODE -ne 0) {
         if (Test-Path 'wheels\catboost-*-win_amd64.whl') {
             & $Python -m pip install --disable-pip-version-check --no-index --find-links wheels -r requirements-catboost.txt -c $taskLock
