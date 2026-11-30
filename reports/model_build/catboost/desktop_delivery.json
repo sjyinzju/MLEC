@@ -1,0 +1,106 @@
+{
+  "status": "DELIVERED",
+  "completed_at_local_date": "2026-11-30",
+  "desktop_path": "D:\\Desktop\\MLEC_CatBoost_DualRoute_Zstar_Ready.zip",
+  "archive_name": "MLEC_CatBoost_DualRoute_Zstar_Ready.zip",
+  "bytes": 259096835,
+  "sha256": "46a03c2007bd77350b2ab839ea33adaf7158f3e16d83e442db0bbe44c2aa0284",
+  "package_manifest_sha256": "aecde6bfb05345b151c6fe0cef5e8ae63776273b5b7809e86744f9169511a830",
+  "source_commit": "705da7e3ac1283f4bb8fd0c566cdd3b996bd456d",
+  "members_verified": 279,
+  "wheel_count": 42,
+  "tracked_package_members_matching_git": 218,
+  "source_preflight": "PREFLIGHT_PASSED",
+  "source_tests_passed": 207,
+  "source_technical_acceptance_sha256": "399bd9210385e603c75e425c25453585ac99eed3aae82770c5e56ae11c0bfa6d",
+  "data_version": "5d57508f09249cf50b1a2e52",
+  "original_seal_sha256": "728d7adb6305f4951281c800c16508aa3fa1565e52dfbfd7e96f655100acce8f",
+  "overlay_sha256": "8101608577f7a14274ab31d96e895bad25136a905eafd6fe31ff10d81e83f95b",
+  "formal_C_fit_calls": 0,
+  "unpack_check": {
+    "scope": "independent Windows directory with fresh venv and no inherited PYTHONPATH",
+    "preflight": "PREFLIGHT_PASSED",
+    "installation": "Windows x64 CPython 3.11 offline from bundled lock and wheels",
+    "pip_check": "No broken requirements found.",
+    "portable_tests_passed": 4,
+    "architecture": "independent",
+    "source_versions": {
+      "runtime_version": "experiment-runtime-v2",
+      "contract_version": "model-io-v1",
+      "data_version": "5d57508f09249cf50b1a2e52",
+      "feature_version": "781685e59a0cfcdb5bb3",
+      "target_version": "f49e499c375fa557fcb0",
+      "dictionary_version": "76bf6837dc5e32262c99",
+      "original_seal_hash": "728d7adb6305f4951281c800c16508aa3fa1565e52dfbfd7e96f655100acce8f",
+      "interface_code_hash": "06e924db04c9bd2d4f1257911564488f5c2f528ae9441925c3b8c8274f9cf2cc",
+      "experiment_code_hash": "220bc0a506db8cdecc6350747fedb30368b7ec1241683fab2483d0ec18649ad3",
+      "protocol_hash": "a7d5fb1771ac0724bce7183c5ec447f41d6c9763c26b784336eda64e6d3da9d7",
+      "experiment_plan_hash": "e26b6c73b5002537aba279f149db99df63a8e4cbee85a967bddc9495a97ca47a",
+      "z_star_manifest_sha256": "8101608577f7a14274ab31d96e895bad25136a905eafd6fe31ff10d81e83f95b",
+      "catboost_design_document_hash": "0aa0004d994e9371604f84190e511131cfb1595acd92345fa80818db6064337a"
+    },
+    "smoke_purpose": "CATBOOST_TECHNICAL_ONLY",
+    "smoke_seconds": 553.1858252999991,
+    "smoke_trace_sha256": "16fb6560cf0078ff0d4c38c61d1814b3504fa26dfd884dc2a296c55eab65024c",
+    "routes": {
+      "A": {
+        "run_id": "8ad64c330dbb77253bb79ab7",
+        "exact_checkpoint_reload_groups": 12,
+        "fit_calls": 386,
+        "verified_report_links": {
+          "development": 10,
+          "test": 11
+        },
+        "export": {
+          "bytes": 1575681,
+          "sha256": "30e3faba861c7d2c744230c991c7e8c01d52f08c42b27cded661d137a73f0e26",
+          "checked_members": 84,
+          "purpose": "CATBOOST_TECHNICAL_ONLY",
+          "route": "A"
+        }
+      },
+      "B": {
+        "run_id": "5572a0a4615fd8553952bb93",
+        "exact_checkpoint_reload_groups": 12,
+        "fit_calls": 72,
+        "verified_report_links": {
+          "development": 12,
+          "test": 15
+        },
+        "export": {
+          "bytes": 1599148,
+          "sha256": "9206b3aeaedea2dc6a4842a7ced546aa83cb1cba84235fe5e499a851d8770885",
+          "checked_members": 106,
+          "purpose": "CATBOOST_TECHNICAL_ONLY",
+          "route": "B"
+        }
+      }
+    },
+    "source_independent_resume": {
+      "A": {
+        "run_id": "8ad64c330dbb77253bb79ab7",
+        "verified_unchanged_artifacts": 149,
+        "estimator_fit_calls": 0,
+        "enhanced_columns_used": 105,
+        "innovation_columns": 25,
+        "trend_columns": 16,
+        "explicit_interaction_columns": 5
+      },
+      "B": {
+        "run_id": "064a43ee349c365d0ee3e8dd",
+        "verified_unchanged_artifacts": 101,
+        "estimator_fit_calls": 0,
+        "enhanced_columns_used": 59,
+        "innovation_columns": 12,
+        "trend_columns": 8,
+        "explicit_interaction_columns": 4
+      }
+    },
+    "standalone_B_summary_and_export": {
+      "run_id": "5572a0a4615fd8553952bb93",
+      "files": 106,
+      "sha256": "d88e6ea1287ffd14f76bfef4d2873aa9c7e1faf49a29d2838b07ba1bc47133e7",
+      "archive_bytes": 1599148
+    }
+  }
+}
