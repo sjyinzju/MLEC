@@ -1,0 +1,187 @@
+{
+  "schema_version": "experiments-v1",
+  "purpose": "RESEARCH",
+  "model": "catboost",
+  "backend": "cpu",
+  "data_root": "data/market_state",
+  "output_root": "D:\\大学\\学习\\大二秋冬\\经济学中的机器学习\\cb_results",
+  "markets": [
+    "000985.SH",
+    "000300.SH",
+    "000905.SH",
+    "000852.SH"
+  ],
+  "tasks": [
+    "classification",
+    "regression"
+  ],
+  "quality": "historical_reconstructed",
+  "resources": {
+    "cpu_workers": 12,
+    "threads_per_task": 1,
+    "minimum_free_gb": 2,
+    "max_run_gb": 18,
+    "transform_cache_entries": 3
+  },
+  "search": {
+    "generator_seed": 3059,
+    "development_years": [
+      2020,
+      2021,
+      2022
+    ],
+    "screening_seed": 3060,
+    "regression_deterministic_seeds": [
+      3060
+    ],
+    "seed_aggregation": "mean_loss_per_sample_not_probability_ensemble",
+    "failed_candidate": "exclude_entire_candidate_if_any_required_month_fails",
+    "candidate_count": 6,
+    "finalists": 3,
+    "coarse_months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "stability_seeds": [
+      3060,
+      3061,
+      3062
+    ],
+    "tie_rule": "score_then_shallower_then_fewer_trees_then_larger_l2_then_candidate_id"
+  },
+  "policy": {
+    "class_weight": null,
+    "missing_class": "tiny_training_support",
+    "single_class": "tiny_training_support",
+    "convergence_retries": 0,
+    "iteration_multiplier": 1,
+    "task_attempts": 2,
+    "numerical_warning": "error"
+  },
+  "baselines": {
+    "history_dirichlet_alpha": 1.0,
+    "current_state_probability": "existing_current_memberships",
+    "regression": "past_20d_persistence"
+  },
+  "statistics": {
+    "block_weeks": [
+      8,
+      4,
+      12
+    ],
+    "repetitions": 2000,
+    "seed": 3059,
+    "confidence": 0.95,
+    "primary_market": "000985.SH",
+    "primary_task": "classification",
+    "primary_metric": "log_loss",
+    "holm_families": [
+      "rbf_svm",
+      "random_forest",
+      "catboost"
+    ]
+  },
+  "warning": {
+    "risk_flags": [
+      "risk_downside",
+      "risk_liquidity",
+      "risk_broad_decline"
+    ],
+    "burdens": [
+      0.05,
+      0.1,
+      0.2,
+      0.3
+    ],
+    "threshold_rule": "largest_attainable_development_burden_not_exceeding_target",
+    "calendar_gap_breaks_segment": true
+  },
+  "retention": {
+    "candidate_weights": "full_review_final_month_only",
+    "selected_weights": "test_core_monthly_and_other_final_month",
+    "diagnostics": "all_successful_fits"
+  },
+  "extensions": {
+    "information_clock": {
+      "implemented": false,
+      "requires": "registered derived feature schema with release-clock-only projection"
+    },
+    "publication_lag": {
+      "implemented": false,
+      "requires": "previous comparable release identity; not a weekly shift"
+    },
+    "market_modules": {
+      "implemented": false,
+      "requires": "registered market-module projection and paired cohorts"
+    },
+    "data_views": {
+      "implemented": false,
+      "requires": "common-cohort view comparison acceptance"
+    },
+    "alternative_dictionary": {
+      "implemented": false,
+      "requires": "separate authorized protocol and label version"
+    }
+  },
+  "feature_extension": "z_star",
+  "catboost_design": {
+    "version": "catboost-dual-route-v1",
+    "architecture_rule": "lower_equal_group_mean_paired_five_dimension_loss_tie_multi",
+    "probability_rules": [
+      "native",
+      "shrink_05",
+      "shrink_15",
+      "temp_125",
+      "temp_160"
+    ],
+    "correction_strengths": [
+      0.0,
+      0.25,
+      0.5,
+      1.0
+    ],
+    "oof_start": "2017-01-01",
+    "oof_block_months": 6,
+    "min_oof_rows": 52,
+    "feature_projection": "shared_affine_unweighted_catboost_quantization_32",
+    "anchor_rule": "fixed_plain_multi_or_native_before_B_frozen_route_A_for_C",
+    "interpretation": "historical_test_followup"
+  },
+  "catboost_execution": {
+    "route": "B",
+    "architecture": "independent",
+    "anchor_path": "D:\\大学\\学习\\大二秋冬\\经济学中的机器学习\\cb_results\\catboost\\catboost-a",
+    "anchor_identity": {
+      "run_id": "catboost-a",
+      "selection_lock_sha256": "f633a842b4cb046e0d76c9a14e8b61e1ad2133041a949713f8352c7a72782cd1",
+      "assignments_sha256": "fb09dbefdfee819a1f687036c1211f5cd36a4709ccd19fded12fae74dfd45742",
+      "versions": {
+        "runtime_version": "experiment-runtime-v2",
+        "contract_version": "model-io-v1",
+        "data_version": "5d57508f09249cf50b1a2e52",
+        "feature_version": "781685e59a0cfcdb5bb3",
+        "target_version": "f49e499c375fa557fcb0",
+        "dictionary_version": "76bf6837dc5e32262c99",
+        "original_seal_hash": "728d7adb6305f4951281c800c16508aa3fa1565e52dfbfd7e96f655100acce8f",
+        "interface_code_hash": "06e924db04c9bd2d4f1257911564488f5c2f528ae9441925c3b8c8274f9cf2cc",
+        "experiment_code_hash": "220bc0a506db8cdecc6350747fedb30368b7ec1241683fab2483d0ec18649ad3",
+        "protocol_hash": "a7d5fb1771ac0724bce7183c5ec447f41d6c9763c26b784336eda64e6d3da9d7",
+        "experiment_plan_hash": "e26b6c73b5002537aba279f149db99df63a8e4cbee85a967bddc9495a97ca47a",
+        "config_hash": "16ffa488525dd7a97b8e273c6dd9d16c237f292c233719de48fef983cba1eec8",
+        "z_star_manifest_sha256": "8101608577f7a14274ab31d96e895bad25136a905eafd6fe31ff10d81e83f95b",
+        "catboost_design_document_hash": "0aa0004d994e9371604f84190e511131cfb1595acd92345fa80818db6064337a",
+        "catboost_route": "A"
+      }
+    }
+  }
+}

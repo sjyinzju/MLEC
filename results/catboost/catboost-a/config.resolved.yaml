@@ -1,0 +1,164 @@
+{
+  "schema_version": "experiments-v1",
+  "purpose": "RESEARCH",
+  "model": "catboost",
+  "backend": "cpu",
+  "data_root": "D:\\大学\\学习\\大二秋冬\\经济学中的机器学习\\cb_gpu\\data\\market_state",
+  "output_root": "D:\\大学\\学习\\大二秋冬\\经济学中的机器学习\\cb_results",
+  "markets": [
+    "000985.SH",
+    "000300.SH",
+    "000905.SH",
+    "000852.SH"
+  ],
+  "tasks": [
+    "classification",
+    "regression"
+  ],
+  "quality": "historical_reconstructed",
+  "resources": {
+    "cpu_workers": 12,
+    "threads_per_task": 1,
+    "minimum_free_gb": 2,
+    "max_run_gb": 18,
+    "transform_cache_entries": 3
+  },
+  "search": {
+    "generator_seed": 3059,
+    "development_years": [
+      2020,
+      2021,
+      2022
+    ],
+    "screening_seed": 3060,
+    "regression_deterministic_seeds": [
+      3060
+    ],
+    "seed_aggregation": "mean_loss_per_sample_not_probability_ensemble",
+    "failed_candidate": "exclude_entire_candidate_if_any_required_month_fails",
+    "candidate_count": 20,
+    "finalists": 3,
+    "coarse_months": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "stability_seeds": [
+      3060,
+      3061,
+      3062
+    ],
+    "tie_rule": "score_then_shallower_then_fewer_trees_then_larger_l2_then_candidate_id"
+  },
+  "policy": {
+    "class_weight": null,
+    "missing_class": "tiny_training_support",
+    "single_class": "tiny_training_support",
+    "convergence_retries": 0,
+    "iteration_multiplier": 1,
+    "task_attempts": 2,
+    "numerical_warning": "error"
+  },
+  "baselines": {
+    "history_dirichlet_alpha": 1.0,
+    "current_state_probability": "existing_current_memberships",
+    "regression": "past_20d_persistence"
+  },
+  "statistics": {
+    "block_weeks": [
+      8,
+      4,
+      12
+    ],
+    "repetitions": 2000,
+    "seed": 3059,
+    "confidence": 0.95,
+    "primary_market": "000985.SH",
+    "primary_task": "classification",
+    "primary_metric": "log_loss",
+    "holm_families": [
+      "rbf_svm",
+      "random_forest",
+      "catboost"
+    ]
+  },
+  "warning": {
+    "risk_flags": [
+      "risk_downside",
+      "risk_liquidity",
+      "risk_broad_decline"
+    ],
+    "burdens": [
+      0.05,
+      0.1,
+      0.2,
+      0.3
+    ],
+    "threshold_rule": "largest_attainable_development_burden_not_exceeding_target",
+    "calendar_gap_breaks_segment": true
+  },
+  "retention": {
+    "candidate_weights": "full_review_final_month_only",
+    "selected_weights": "test_core_monthly_and_other_final_month",
+    "diagnostics": "all_successful_fits"
+  },
+  "extensions": {
+    "information_clock": {
+      "implemented": false,
+      "requires": "registered derived feature schema with release-clock-only projection"
+    },
+    "publication_lag": {
+      "implemented": false,
+      "requires": "previous comparable release identity; not a weekly shift"
+    },
+    "market_modules": {
+      "implemented": false,
+      "requires": "registered market-module projection and paired cohorts"
+    },
+    "data_views": {
+      "implemented": false,
+      "requires": "common-cohort view comparison acceptance"
+    },
+    "alternative_dictionary": {
+      "implemented": false,
+      "requires": "separate authorized protocol and label version"
+    }
+  },
+  "feature_extension": "z_star",
+  "catboost_design": {
+    "version": "catboost-dual-route-v1",
+    "architecture_rule": "lower_equal_group_mean_paired_five_dimension_loss_tie_multi",
+    "probability_rules": [
+      "native",
+      "shrink_05",
+      "shrink_15",
+      "temp_125",
+      "temp_160"
+    ],
+    "correction_strengths": [
+      0.0,
+      0.25,
+      0.5,
+      1.0
+    ],
+    "oof_start": "2017-01-01",
+    "oof_block_months": 6,
+    "min_oof_rows": 52,
+    "feature_projection": "shared_affine_unweighted_catboost_quantization_32",
+    "anchor_rule": "fixed_plain_multi_or_native_before_B_frozen_route_A_for_C",
+    "interpretation": "historical_test_followup"
+  },
+  "catboost_execution": {
+    "route": "A",
+    "architecture": "independent"
+  }
+}
