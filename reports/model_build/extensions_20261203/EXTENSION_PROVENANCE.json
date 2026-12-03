@@ -1,0 +1,19 @@
+{
+  "name": "mlec-extension-v1",
+  "role": "exploratory_extension",
+  "note": "Group Lasso and PLS robustness extensions; not part of the preregistered families",
+  "added": {
+    "scripts/market_state/models/groups.py": "1afc578ff0ace640e3de97d83b2093e7b6f7a3aa3287dd75afab5d018ed625fb",
+    "scripts/market_state/models/group_lasso.py": "0614b8bd4a21088c5cc863337bf6dfc2518b05ef2f617ff3b176db94a378289c",
+    "scripts/market_state/models/group_quality.py": "ca7234e863529e04abb4621f3798bd8e305922a35620f328a2af385b8904d799",
+    "scripts/market_state/models/pls.py": "8984c6c5c56984bae5cf8b00c6735e6927eb66b9b1848926e390bf0d613b0a4e",
+    "config/experiments/group_lasso.yaml": "80acd012df62c24a892c191a10f74427b250d9007db80b017867bb460e8c9397",
+    "config/experiments/pls.yaml": "ef4be80d23b2db4d4dbc62eff1a4034e23e2c187681bc23d0b3c300b9d280154"
+  },
+  "modified": {
+    "scripts/market_state/models/specifications.py": "ca5568778ebbd64ae9a162146172260f7d5172b778b4ea6853452505e6f5744a",
+    "scripts/market_state/models/__init__.py": "ce540de04d3a26cebfff2c2f15266e381e06feb975a7da1fa4b795bc7ef2a991",
+    "scripts/market_state/experiments/config.py": "829d3ed5a842c2899610e8487d132aa8f300dc9205ee3c063e2cfcaebd194635",
+    "scripts/market_state/model_contract.py": "88a9369c3e29f77b9ba1558c1c4918d7e15432febbe7b22063db8ba3b31ec686"
+  }
+}
